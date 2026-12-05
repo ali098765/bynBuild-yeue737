@@ -1,0 +1,57 @@
+name: Build ALAD PRO APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android platform
+        run: flutter create --platforms=android .
+
+      - name: Remove test folder
+        run: rm -rf test
+
+      - name: Apply Android permissions and native system-audio capture
+        run: |
+          python3 tool/patch_android.py
+          mkdir -p android/app/src/main/kotlin/com/example/alad_pro
+          cp tool/MainActivity.kt android/app/src/main/kotlin/com/example/alad_pro/MainActivity.kt
+          cp tool/ProjectionForegroundService.kt android/app/src/main/kotlin/com/example/alad_pro/ProjectionForegroundService.kt
+          cp tool/TranslationOverlayService.kt android/app/src/main/kotlin/com/example/alad_pro/TranslationOverlayService.kt
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Build APK
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ALAD-PRO-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
